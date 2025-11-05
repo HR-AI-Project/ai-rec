@@ -1,0 +1,42 @@
+version: "3.9"
+
+services:
+  db:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_DB: auth
+      POSTGRES_USER: auth
+      POSTGRES_PASSWORD: auth
+    ports:
+      - "5432:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+
+  api:
+    build:
+      context: ./server
+    depends_on:
+      - db
+    environment:
+      - AUTH_PORT=8080
+      - AUTH_BASE_URL=http://localhost:5173
+      - AUTH_DATABASE_URL=postgres://auth:auth@db:5432/auth?sslmode=disable
+      - AUTH_SENDGRID_API_KEY=${AUTH_SENDGRID_API_KEY:-}
+      - AUTH_SENDGRID_FROM_EMAIL=${AUTH_SENDGRID_FROM_EMAIL:-security@hrrec.ai}
+      - AUTH_SENDGRID_FROM_NAME=${AUTH_SENDGRID_FROM_NAME:-HR REC AI}
+      - AUTH_TWILIO_ACCOUNT_SID=${AUTH_TWILIO_ACCOUNT_SID:-}
+      - AUTH_TWILIO_AUTH_TOKEN=${AUTH_TWILIO_AUTH_TOKEN:-}
+      - AUTH_TWILIO_FROM_NUMBER=${AUTH_TWILIO_FROM_NUMBER:-}
+    ports:
+      - "8080:8080"
+
+  web:
+    build:
+      context: ./client
+    depends_on:
+      - api
+    ports:
+      - "5173:80"
+
+volumes:
+  db-data:

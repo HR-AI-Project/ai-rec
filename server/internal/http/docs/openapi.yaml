@@ -1,0 +1,307 @@
+openapi: 3.0.3
+info:
+  title: HR REC AI Auth Service
+  version: 1.0.0
+  description: >
+    Passwordless authentication service providing magic links, MFA enforcement,
+    and passkey scaffolding for HR REC AI.
+servers:
+  - url: http://localhost:8080
+paths:
+  /auth/send-magic-link:
+    post:
+      summary: Send a magic link to email or SMS
+      tags: [Magic Link]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email:
+                  type: string
+                  format: email
+                  example: user@example.com
+                phone:
+                  type: string
+                  example: "+15550102020"
+                  description: International phone number required when channel is sms
+                channel:
+                  type: string
+                  enum: [email, sms]
+                  default: email
+      responses:
+        "202":
+          description: Magic link sent
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: SENT
+                  message:
+                    type: string
+        "400":
+          description: Invalid payload
+        "429":
+          description: Rate limit reached
+  /auth/verify:
+    get:
+      summary: Verify magic link token
+      tags: [Magic Link]
+      parameters:
+        - name: token
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: MFA required. Returns pre-auth token.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PreAuthResponse"
+        "400":
+          description: Token missing
+        "401":
+          description: Token invalid or expired
+  /auth/mfa/enroll/totp:
+    post:
+      summary: Begin TOTP enrollment
+      tags: [MFA]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PreAuthRequest"
+      responses:
+        "200":
+          description: TOTP secret generated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  secret:
+                    type: string
+                    example: JBSWY3DPEHPK3PXP
+                  uri:
+                    type: string
+                    example: otpauth://totp/HR%20REC%20AI:user@example.com?secret=JBSW...
+        "400":
+          description: Invalid pre-auth token
+  /auth/mfa/verify:
+    post:
+      summary: Verify MFA code
+      tags: [MFA]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [preAuthToken, method]
+              properties:
+                preAuthToken:
+                  type: string
+                method:
+                  type: string
+                  enum: [totp]
+                code:
+                  type: string
+                  example: "123456"
+      responses:
+        "200":
+          description: Authentication successful; session cookies issued.
+        "400":
+          description: Invalid payload
+        "401":
+          description: Invalid MFA code
+  /auth/passkey/register:
+    post:
+      summary: Start passkey registration
+      tags: [Passkey]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PreAuthRequest"
+      responses:
+        "200":
+          description: Challenge issued
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  challenge:
+                    type: string
+        "400":
+          description: Invalid pre-auth token
+  /auth/passkey/register/complete:
+    post:
+      summary: Complete passkey registration
+      tags: [Passkey]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [preAuthToken, credential, publicKey, signCount]
+              properties:
+                preAuthToken:
+                  type: string
+                credential:
+                  type: array
+                  items:
+                    type: integer
+                    format: int32
+                publicKey:
+                  type: array
+                  items:
+                    type: integer
+                    format: int32
+                signCount:
+                  type: integer
+      responses:
+        "200":
+          description: Passkey registered
+        "400":
+          description: Invalid request
+  /auth/passkey/authenticate:
+    post:
+      summary: Start passkey authentication
+      tags: [Passkey]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PreAuthRequest"
+      responses:
+        "200":
+          description: Challenge issued
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  challenge:
+                    type: string
+        "400":
+          description: Invalid pre-auth token
+  /auth/passkey/authenticate/complete:
+    post:
+      summary: Complete passkey authentication
+      tags: [Passkey]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PreAuthRequest"
+      responses:
+        "200":
+          description: Passkey verified; session cookies issued.
+        "401":
+          description: Authentication failed
+  /auth/refresh:
+    post:
+      summary: Refresh access token
+      tags: [Session]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                refreshToken:
+                  type: string
+      responses:
+        "200":
+          description: Session refreshed
+        "401":
+          description: Refresh token missing or invalid
+  /auth/logout:
+    post:
+      summary: Clear session cookies
+      tags: [Session]
+      responses:
+        "200":
+          description: Logout acknowledged
+  /admin/audit:
+    get:
+      summary: List audit events
+      tags: [Admin]
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+      responses:
+        "200":
+          description: Array of audit events
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  events:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/AuditEvent"
+components:
+  schemas:
+    PreAuthRequest:
+      type: object
+      required: [preAuthToken]
+      properties:
+        preAuthToken:
+          type: string
+    PreAuthResponse:
+      type: object
+      properties:
+        status:
+          type: string
+          example: MFA_REQUIRED
+        preAuthToken:
+          type: string
+        methods:
+          type: array
+          items:
+            type: string
+            enum: [passkey, totp]
+    AuditEvent:
+      type: object
+      properties:
+        id:
+          type: string
+        event:
+          type: string
+        userId:
+          type: string
+        ip:
+          type: string
+        location:
+          type: string
+          nullable: true
+        userAgent:
+          type: string
+        timestamp:
+          type: string
+          format: date-time
+        metadata:
+          type: object
+          additionalProperties:
+            type: string
