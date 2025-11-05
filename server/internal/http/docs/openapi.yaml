@@ -135,14 +135,14 @@ paths:
               $ref: "#/components/schemas/PreAuthRequest"
       responses:
         "200":
-          description: Challenge issued
+          description: Registration options issued
           content:
             application/json:
               schema:
                 type: object
                 properties:
-                  challenge:
-                    type: string
+                  publicKey:
+                    $ref: "#/components/schemas/PublicKeyCredentialCreationOptionsJSON"
         "400":
           description: Invalid pre-auth token
   /auth/passkey/register/complete:
@@ -155,22 +155,12 @@ paths:
           application/json:
             schema:
               type: object
-              required: [preAuthToken, credential, publicKey, signCount]
+              required: [preAuthToken, credential]
               properties:
                 preAuthToken:
                   type: string
                 credential:
-                  type: array
-                  items:
-                    type: integer
-                    format: int32
-                publicKey:
-                  type: array
-                  items:
-                    type: integer
-                    format: int32
-                signCount:
-                  type: integer
+                  $ref: "#/components/schemas/CredentialAttestation"
       responses:
         "200":
           description: Passkey registered
@@ -188,14 +178,14 @@ paths:
               $ref: "#/components/schemas/PreAuthRequest"
       responses:
         "200":
-          description: Challenge issued
+          description: Assertion options issued
           content:
             application/json:
               schema:
                 type: object
                 properties:
-                  challenge:
-                    type: string
+                  publicKey:
+                    $ref: "#/components/schemas/PublicKeyCredentialRequestOptionsJSON"
         "400":
           description: Invalid pre-auth token
   /auth/passkey/authenticate/complete:
@@ -207,7 +197,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/PreAuthRequest"
+              type: object
+              required: [preAuthToken, credential]
+              properties:
+                preAuthToken:
+                  type: string
+                credential:
+                  $ref: "#/components/schemas/CredentialAssertion"
       responses:
         "200":
           description: Passkey verified; session cookies issued.
@@ -305,3 +301,133 @@ components:
           type: object
           additionalProperties:
             type: string
+    PublicKeyCredentialCreationOptionsJSON:
+      type: object
+      properties:
+        challenge:
+          type: string
+        rp:
+          type: object
+          properties:
+            name:
+              type: string
+            id:
+              type: string
+        user:
+          type: object
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+            displayName:
+              type: string
+        pubKeyCredParams:
+          type: array
+          items:
+            type: object
+            properties:
+              type:
+                type: string
+              alg:
+                type: integer
+        timeout:
+          type: integer
+        attestation:
+          type: string
+        authenticatorSelection:
+          type: object
+          properties:
+            residentKey:
+              type: string
+            userVerification:
+              type: string
+        excludeCredentials:
+          type: array
+          items:
+            $ref: "#/components/schemas/CredentialDescriptorJSON"
+        extensions:
+          type: object
+          additionalProperties: {}
+    PublicKeyCredentialRequestOptionsJSON:
+      type: object
+      properties:
+        challenge:
+          type: string
+        timeout:
+          type: integer
+        rpId:
+          type: string
+        allowCredentials:
+          type: array
+          items:
+            $ref: "#/components/schemas/CredentialDescriptorJSON"
+        userVerification:
+          type: string
+        extensions:
+          type: object
+          additionalProperties: {}
+    CredentialDescriptorJSON:
+      type: object
+      properties:
+        type:
+          type: string
+        id:
+          type: string
+        transports:
+          type: array
+          items:
+            type: string
+    CredentialAttestation:
+      type: object
+      properties:
+        id:
+          type: string
+        rawId:
+          type: string
+        type:
+          type: string
+        authenticatorAttachment:
+          type: string
+          nullable: true
+        response:
+          type: object
+          properties:
+            clientDataJSON:
+              type: string
+            attestationObject:
+              type: string
+            transports:
+              type: array
+              items:
+                type: string
+        clientExtensionResults:
+          type: object
+          additionalProperties: {}
+    CredentialAssertion:
+      type: object
+      properties:
+        id:
+          type: string
+        rawId:
+          type: string
+        type:
+          type: string
+        authenticatorAttachment:
+          type: string
+          nullable: true
+        response:
+          type: object
+          properties:
+            clientDataJSON:
+              type: string
+            authenticatorData:
+              type: string
+            signature:
+              type: string
+            userHandle:
+              type: string
+              nullable: true
+        clientExtensionResults:
+          type: object
+          additionalProperties: {}

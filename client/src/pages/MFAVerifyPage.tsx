@@ -6,6 +6,11 @@ import {
   verifyTOTP
 } from "../api/auth";
 import { useAuthContext } from "../context/AuthContext";
+import {
+  assertionResponseToJSON,
+  isWebAuthnSupported,
+  requestOptionsFromJSON
+} from "../utils/webauthn";
 
 const MFAVerifyPage = () => {
   const navigate = useNavigate();
@@ -44,17 +49,35 @@ const MFAVerifyPage = () => {
   };
 
   const handlePasskey = async () => {
+    if (!preAuth) {
+      navigate("/");
+      return;
+    }
+    if (!isWebAuthnSupported()) {
+      setError("Passkeys are not supported in this browser.");
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
-      await startPasskeyAuthentication(preAuth.token);
-      await completePasskeyAuthentication(preAuth.token);
+      const { publicKey } = await startPasskeyAuthentication(preAuth.token);
+      const requestOptions = requestOptionsFromJSON(publicKey);
+      const credential = (await navigator.credentials.get({
+        publicKey: requestOptions
+      })) as PublicKeyCredential | null;
+      if (!credential) {
+        throw new Error("No credential returned");
+      }
+      const payload = assertionResponseToJSON(credential);
+      await completePasskeyAuthentication(preAuth.token, payload);
       setStatus(
         "Passkey verified. Session cookies stored—ready to redirect into the app."
       );
       clear();
-    } catch {
-      setError("Passkey authentication failed. Retry or enroll TOTP.");
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : "Passkey authentication failed.";
+      setError(message);
     } finally {
       setLoading(false);
     }
@@ -72,7 +95,11 @@ const MFAVerifyPage = () => {
             <button
               key={method}
               className={selected === method ? "active" : ""}
-              onClick={() => setSelected(method)}
+              onClick={() => {
+                setError(null);
+                setStatus(null);
+                setSelected(method);
+              }}
             >
               {method === "totp" ? "Authenticator code" : "Passkey"}
             </button>

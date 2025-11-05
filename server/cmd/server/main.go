@@ -6,6 +6,8 @@ import (
 	"log"
 	"time"
 
+	"github.com/go-webauthn/webauthn/protocol"
+	gowebauthn "github.com/go-webauthn/webauthn/webauthn"
 	_ "github.com/lib/pq"
 
 	appconfig "github.com/hr-ai/ai-rec/auth/internal/config"
@@ -63,7 +65,27 @@ func main() {
 		}
 	}
 
-	webAuthn := webauthn.NewService(repo)
+	waConfig := &gowebauthn.Config{
+		RPDisplayName: cfg.AppName,
+		RPID:          cfg.WebAuthnRPID,
+		RPOrigins:     []string{cfg.WebAuthnOrigin},
+		Timeouts: gowebauthn.TimeoutsConfig{
+			Registration: gowebauthn.TimeoutConfig{Timeout: 90 * time.Second},
+			Login:        gowebauthn.TimeoutConfig{Timeout: 60 * time.Second},
+		},
+		AuthenticatorSelection: protocol.AuthenticatorSelection{
+			ResidentKey:        protocol.ResidentKeyRequirementPreferred,
+			UserVerification:   protocol.VerificationPreferred,
+			RequireResidentKey: protocol.ResidentKeyNotRequired(),
+		},
+		AttestationPreference: protocol.PreferNoAttestation,
+	}
+	wa, err := gowebauthn.New(waConfig)
+	if err != nil {
+		log.Fatalf("webauthn init failed: %v", err)
+	}
+
+	webAuthn := webauthn.NewService(wa, repo)
 	authService := services.NewAuthService(repo, cfg, emailSender, smsSender, webAuthn)
 
 	server := apphttp.NewServer(cfg, authService)

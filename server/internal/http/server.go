@@ -1,10 +1,10 @@
 package http
 
 import (
-    "encoding/json"
-    "net/http"
-    "strconv"
-    "time"
+	"encoding/json"
+	"net/http"
+	"strconv"
+	"time"
 
 	"github.com/labstack/echo/v4"
 
@@ -149,20 +149,18 @@ func (s *Server) handleStartPasskeyRegistration(c echo.Context) error {
 	if err := c.Bind(&req); err != nil || req.PreAuthToken == "" {
 		return echo.NewHTTPError(http.StatusBadRequest, "preAuthToken required")
 	}
-	challenge, err := s.auth.StartPasskeyRegistration(req.PreAuthToken)
+	options, err := s.auth.StartPasskeyRegistration(req.PreAuthToken)
 	if err != nil {
 		return echo.NewHTTPError(http.StatusBadRequest, err.Error())
 	}
-	return c.JSON(http.StatusOK, map[string]string{
-		"challenge": challenge,
+	return c.JSON(http.StatusOK, map[string]any{
+		"publicKey": options,
 	})
 }
 
 type completePasskeyRequest struct {
-	PreAuthToken string `json:"preAuthToken"`
-	Credential   []byte `json:"credential"`
-	PublicKey    []byte `json:"publicKey"`
-	SignCount    uint32 `json:"signCount"`
+	PreAuthToken string          `json:"preAuthToken"`
+	Credential   json.RawMessage `json:"credential"`
 }
 
 func (s *Server) handleCompletePasskeyRegistration(c echo.Context) error {
@@ -170,7 +168,7 @@ func (s *Server) handleCompletePasskeyRegistration(c echo.Context) error {
 	if err := c.Bind(&req); err != nil || req.PreAuthToken == "" {
 		return echo.NewHTTPError(http.StatusBadRequest, "invalid payload")
 	}
-	if err := s.auth.CompletePasskeyRegistration(req.PreAuthToken, req.Credential, req.PublicKey, req.SignCount); err != nil {
+	if err := s.auth.CompletePasskeyRegistration(req.PreAuthToken, req.Credential); err != nil {
 		return echo.NewHTTPError(http.StatusBadRequest, err.Error())
 	}
 	return c.JSON(http.StatusOK, map[string]string{
@@ -183,21 +181,21 @@ func (s *Server) handleStartPasskeyAuth(c echo.Context) error {
 	if err := c.Bind(&req); err != nil || req.PreAuthToken == "" {
 		return echo.NewHTTPError(http.StatusBadRequest, "preAuthToken required")
 	}
-	challenge, err := s.auth.StartPasskeyAuthentication(req.PreAuthToken)
+	options, err := s.auth.StartPasskeyAuthentication(req.PreAuthToken)
 	if err != nil {
 		return echo.NewHTTPError(http.StatusBadRequest, err.Error())
 	}
-	return c.JSON(http.StatusOK, map[string]string{
-		"challenge": challenge,
+	return c.JSON(http.StatusOK, map[string]any{
+		"publicKey": options,
 	})
 }
 
 func (s *Server) handleCompletePasskeyAuth(c echo.Context) error {
-	var req preAuthRequest
+	var req completePasskeyRequest
 	if err := c.Bind(&req); err != nil || req.PreAuthToken == "" {
 		return echo.NewHTTPError(http.StatusBadRequest, "invalid payload")
 	}
-	access, refresh, err := s.auth.CompletePasskeyAuthentication(req.PreAuthToken)
+	access, refresh, err := s.auth.CompletePasskeyAuthentication(req.PreAuthToken, req.Credential)
 	if err != nil {
 		return echo.NewHTTPError(http.StatusUnauthorized, err.Error())
 	}

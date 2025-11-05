@@ -12,11 +12,12 @@ Modern passwordless authentication platform for HR REC AI, built from the PRD in
 
 - Email or SMS magic link login with single-use, 10‑minute expiry.
 - MFA setup flow enforcing either passkey or TOTP enrollment before issuing a session.
+- Full WebAuthn passkey attestation + assertion lifecycle (desktop and supported mobile browsers).
 - JWT access + refresh tokens stored as secure, httpOnly, SameSite=Strict cookies.
 - Device/IP audit logging surfaced in the admin viewer.
 - Basic rate limiting and cooldown guards for login attempts and link resends.
 - PostgreSQL persistence for users, magic links, passkeys, audit trails, and pre-auth sessions.
-- Passkey scaffolding with challenge lifecycle (full WebAuthn attestation ready for future enhancement).
+- Social login placeholders (Google, LinkedIn, Apple, GitHub) ready for future wiring.
 
 ## Getting Started
 
@@ -42,6 +43,7 @@ Stop the stack with `make dev-down`.
 - `AUTH_DATABASE_URL` must point to your PostgreSQL instance.
 - To enable transactional email, set `AUTH_SENDGRID_API_KEY`, `AUTH_SENDGRID_FROM_EMAIL`, and optionally `AUTH_SENDGRID_FROM_NAME`.
 - To enable SMS delivery, set `AUTH_TWILIO_ACCOUNT_SID`, `AUTH_TWILIO_AUTH_TOKEN`, and `AUTH_TWILIO_FROM_NUMBER`.
+- Passkeys require the relying-party settings `AUTH_WEBAUTHN_RPID` (e.g. `localhost`) and `AUTH_WEBAUTHN_ORIGIN` (e.g. `http://localhost:5173`).
 
 ### Backend
 
@@ -91,17 +93,16 @@ Backend API: http://localhost:8080
 | `GET /auth/verify?token=` | Validate the link, obtain `preAuthToken` and MFA methods |
 | `POST /auth/mfa/enroll/totp` | Issue a TOTP secret + otpauth URI |
 | `POST /auth/mfa/verify` | Verify MFA (TOTP today, passkey hook in place) |
-| `POST /auth/passkey/register*` | Challenge for passkey registration (placeholder) |
-| `POST /auth/passkey/authenticate*` | Challenge for passkey auth (placeholder) |
+| `POST /auth/passkey/register` | Challenge + options for passkey registration |
+| `POST /auth/passkey/authenticate` | Challenge + options for passkey authentication |
 | `POST /auth/refresh` | Rotate session cookies |
 | `POST /auth/logout` | Expire session cookies |
 | `GET /admin/audit` | Fetch recent audit events |
 
-\*Passkey endpoints maintain challenge state and session cookies for future WebAuthn integration.
+> Passkey endpoints now return creation/assertion options compatible with the Web Authentication API.
 
 ## Next Steps
 
-- Swap the placeholder WebAuthn logic with full attestation/assertion processing.
 - Add OAuth providers (Google, LinkedIn, Apple, GitHub) to the login screen.
 - Introduce Redis-backed rate limiting and session/device storage.
 - Layer in integration tests plus CI to exercise the end-to-end flows.

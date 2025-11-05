@@ -1,7 +1,16 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { enrollTOTP } from "../api/auth";
+import {
+  completePasskeyRegistration,
+  enrollTOTP,
+  startPasskeyRegistration
+} from "../api/auth";
 import { useAuthContext } from "../context/AuthContext";
+import {
+  attestationResponseToJSON,
+  creationOptionsFromJSON,
+  isWebAuthnSupported
+} from "../utils/webauthn";
 
 const MFASetupPage = () => {
   const navigate = useNavigate();
@@ -11,6 +20,7 @@ const MFASetupPage = () => {
   const [totpUri, setTotpUri] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [status, setStatus] = useState<string | null>(null);
 
   useEffect(() => {
     if (!preAuth) {
@@ -39,6 +49,40 @@ const MFASetupPage = () => {
 
   const handleContinue = () => {
     navigate("/mfa-verify");
+  };
+
+  const registerPasskey = async () => {
+    if (!preAuth) {
+      navigate("/");
+      return;
+    }
+    if (!isWebAuthnSupported()) {
+      setError("Passkeys are not supported in this browser.");
+      return;
+    }
+    try {
+      setLoading(true);
+      setError(null);
+      setStatus(null);
+      const { publicKey } = await startPasskeyRegistration(preAuth.token);
+      const options = creationOptionsFromJSON(publicKey);
+      const credential = (await navigator.credentials.create({
+        publicKey: options
+      })) as PublicKeyCredential | null;
+      if (!credential) {
+        throw new Error("No credential returned");
+      }
+      const payload = attestationResponseToJSON(credential);
+      await completePasskeyRegistration(preAuth.token, payload);
+      setStatus("Passkey registered successfully. Continue to verification.");
+      navigate("/mfa-verify");
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : "Unable to register passkey.";
+      setError(message);
+    } finally {
+      setLoading(false);
+    }
   };
 
   const renderContent = () => {
@@ -70,10 +114,11 @@ const MFASetupPage = () => {
         <>
           <p>
             Passkey enrollment is available via desktop browsers supporting the
-            WebAuthn API. Use the verify screen to complete registration.
+            WebAuthn API. Register a passkey on this device to streamline future
+            logins.
           </p>
-          <button onClick={() => navigate("/mfa-verify")}>
-            Continue to passkey verification
+          <button disabled={loading} onClick={registerPasskey}>
+            {loading ? "Waiting for device…" : "Register passkey"}
           </button>
         </>
       );
@@ -94,7 +139,11 @@ const MFASetupPage = () => {
             <button
               key={m}
               className={method === m ? "active" : ""}
-              onClick={() => setMethod(m)}
+              onClick={() => {
+                setStatus(null);
+                setError(null);
+                setMethod(m);
+              }}
             >
               {m === "totp" ? "Authenticator app" : "Passkey"}
             </button>
@@ -102,6 +151,11 @@ const MFASetupPage = () => {
         </div>
 
         {error && <p style={{ color: "#dc2626" }}>{error}</p>}
+        {status && (
+          <p style={{ color: "#15803d", marginTop: 12, fontWeight: 600 }}>
+            {status}
+          </p>
+        )}
         <div style={{ marginTop: 24 }}>{renderContent()}</div>
       </div>
     </div>

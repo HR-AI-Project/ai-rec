@@ -66,10 +66,10 @@ func Load() Config {
 	if cfg.DatabaseURL == "" {
 		log.Fatal("AUTH_DATABASE_URL cannot be empty")
 	}
- if cfg.WebAuthnRPID == "" {
+	if cfg.WebAuthnRPID == "" {
 		log.Fatal("AUTH_WEBAUTHN_RPID cannot be empty")
 	}
- if cfg.WebAuthnOrigin == "" {
+	if cfg.WebAuthnOrigin == "" {
 		log.Fatal("AUTH_WEBAUTHN_ORIGIN cannot be empty")
 	}
 

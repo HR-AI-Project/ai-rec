@@ -1,4 +1,10 @@
 import axios from "axios";
+import type {
+  CredentialAssertionJSON,
+  CredentialAttestationJSON,
+  PublicKeyCredentialCreationOptionsJSON,
+  PublicKeyCredentialRequestOptionsJSON
+} from "../utils/webauthn";
 
 const client = axios.create({
   baseURL: "/",
@@ -51,33 +57,43 @@ export const verifyTOTP = async (preAuthToken: string, code: string) => {
   return res.data;
 };
 
-export const startPasskeyRegistration = async (preAuthToken: string) => {
-  const res = await client.post("/auth/passkey/register", { preAuthToken });
-  return res.data as { challenge: string };
+export const startPasskeyRegistration = async (
+  preAuthToken: string
+): Promise<{ publicKey: PublicKeyCredentialCreationOptionsJSON }> => {
+  const res = await client.post<{ publicKey: PublicKeyCredentialCreationOptionsJSON }>(
+    "/auth/passkey/register",
+    { preAuthToken }
+  );
+  return res.data;
 };
 
 export const completePasskeyRegistration = async (
   preAuthToken: string,
-  credential: ArrayBuffer,
-  publicKey: ArrayBuffer,
-  signCount: number
+  credential: CredentialAttestationJSON
 ) => {
   await client.post("/auth/passkey/register/complete", {
     preAuthToken,
-    credential: Array.from(new Uint8Array(credential)),
-    publicKey: Array.from(new Uint8Array(publicKey)),
-    signCount
+    credential
   });
 };
 
-export const startPasskeyAuthentication = async (preAuthToken: string) => {
-  const res = await client.post("/auth/passkey/authenticate", { preAuthToken });
-  return res.data as { challenge: string };
+export const startPasskeyAuthentication = async (
+  preAuthToken: string
+): Promise<{ publicKey: PublicKeyCredentialRequestOptionsJSON }> => {
+  const res = await client.post<{ publicKey: PublicKeyCredentialRequestOptionsJSON }>(
+    "/auth/passkey/authenticate",
+    { preAuthToken }
+  );
+  return res.data;
 };
 
-export const completePasskeyAuthentication = async (preAuthToken: string) => {
+export const completePasskeyAuthentication = async (
+  preAuthToken: string,
+  credential: CredentialAssertionJSON
+) => {
   const res = await client.post("/auth/passkey/authenticate/complete", {
-    preAuthToken
+    preAuthToken,
+    credential
   });
   return res.data;
 };

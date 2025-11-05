@@ -1,24 +1,24 @@
 package services
 
 import (
-    "errors"
-    "fmt"
-    "strings"
-    "sync"
-    "time"
+	"errors"
+	"fmt"
+	"strings"
+	"sync"
+	"time"
 
-    "github.com/google/uuid"
+	"github.com/google/uuid"
 
-    "github.com/hr-ai/ai-rec/auth/internal/config"
-    "github.com/hr-ai/ai-rec/auth/internal/email"
+	"github.com/go-webauthn/webauthn/protocol"
+	"github.com/hr-ai/ai-rec/auth/internal/config"
+	"github.com/hr-ai/ai-rec/auth/internal/email"
 	"github.com/hr-ai/ai-rec/auth/internal/mfa"
 	"github.com/hr-ai/ai-rec/auth/internal/models"
 	"github.com/hr-ai/ai-rec/auth/internal/repository"
 	"github.com/hr-ai/ai-rec/auth/internal/sms"
 	"github.com/hr-ai/ai-rec/auth/internal/tokens"
-    "github.com/hr-ai/ai-rec/auth/internal/util"
-    "github.com/hr-ai/ai-rec/auth/internal/webauthn"
-    "github.com/go-webauthn/webauthn/protocol"
+	"github.com/hr-ai/ai-rec/auth/internal/util"
+	"github.com/hr-ai/ai-rec/auth/internal/webauthn"
 )
 
 var (
